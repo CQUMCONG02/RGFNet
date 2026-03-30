@@ -117,14 +117,39 @@ class BaseDataset(Dataset):
             im_files = sorted(x.replace('/', os.sep) for x in f if x.split('.')[-1].lower() in IMG_FORMATS)
             # self.img_files = sorted([x for x in f if x.suffix[1:].lower() in IMG_FORMATS])  # pathlib
             assert im_files, f'{self.prefix}No images found in {img_path}'
-            la_files = []
-            if self.hyp.ch > 3:
-                la_files = [x.replace("images", "image") for x in im_files]
         except Exception as e:
             raise FileNotFoundError(f'{self.prefix}Error loading data from {img_path}\n{HELP_URL}') from e
         if self.fraction < 1:
             im_files = im_files[:round(len(im_files) * self.fraction)]
+        la_files = []
+        if self.hyp.ch > 3:
+            la_files = self.get_aux_img_files(im_files)
         return im_files, la_files
+
+    def get_aux_img_files(self, im_files):
+        """Resolve paired auxiliary image paths for multimodal inputs."""
+        aux_files = []
+        for im_file in im_files:
+            primary = Path(im_file)
+            candidates = []
+            if "images" in primary.parts:
+                parts = list(primary.parts)
+                parts[parts.index("images")] = "image"
+                candidates.append(Path(*parts))
+            if "image" in primary.parts:
+                parts = list(primary.parts)
+                parts[parts.index("image")] = "images"
+                candidates.append(Path(*parts))
+            candidates.append(Path(str(primary).replace(f"{os.sep}images{os.sep}", f"{os.sep}image{os.sep}", 1)))
+
+            aux_file = next((str(path) for path in candidates if path.exists()), None)
+            if aux_file is None:
+                raise FileNotFoundError(
+                    f"{self.prefix}Missing paired auxiliary image for {primary}. "
+                    "Expected a matching file under an 'image' or 'images' directory."
+                )
+            aux_files.append(aux_file)
+        return aux_files
 
     def update_labels(self, include_class: Optional[list]):
         """Update labels to include only these classes (optional)."""
@@ -233,6 +258,8 @@ class BaseDataset(Dataset):
         ar = s[:, 0] / s[:, 1]  # aspect ratio
         irect = np.arange(len(ar))
         self.im_files = [self.im_files[i] for i in irect]
+        if self.la_files:
+            self.la_files = [self.la_files[i] for i in irect]
         self.labels = [self.labels[i] for i in irect]
         ar = ar[irect]
 

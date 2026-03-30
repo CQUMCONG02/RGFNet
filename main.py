@@ -1,9 +1,17 @@
+from pathlib import Path
+
 from ultralytics import YOLO
 
-if __name__ == '__main__':
-    # model = YOLO(r"ultralytics/cfg/models/v8/yolov8.yaml")
-    # model.train(data=r"ultralytics/cfg/datasets/mydata.yaml")  # 训练
 
-    model = YOLO(r"C:\Users\Desktop\YOLOv8多模态带分割\best.pt")
-    # model.val(data=r"ultralytics/cfg/datasets/mydata.yaml",batch=1)  # 验证
-    model.predict(source=r"C:\Users\Desktop\YOLOv8多模态带分割\datasets\111\images", save=True)  # 检测
+ROOT = Path(__file__).resolve().parent
+RUN_NAME = "DV_MBVSS2x3_add_malign_refrgb"
+BEST_WEIGHTS = ROOT / "runs/obb" / RUN_NAME / "weights/best.pt"
+PREDICT_SOURCE = Path("/home/ubuntu/MCONG/datasets/DroneVehicle_yolo/images/test")
+
+
+if __name__ == "__main__":
+    # model = YOLO("ultralytics/cfg/models/v8/yolov8.yaml")
+    # model.train(data="/home/ubuntu/MCONG/datasets/DroneVehicle_yolo/data.yaml")
+
+    model = YOLO(str(BEST_WEIGHTS))
+    model.predict(source=str(PREDICT_SOURCE), save=True)
